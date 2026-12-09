@@ -1,0 +1,73 @@
+# Configuration for the VoiceModule. `solarian install` copies this to
+# conf/modules/voice.yaml. Every key is optional; these are the defaults.
+#
+# The speech provider's key is read from the environment, e.g. the project's
+# .env: OPENAI_API_KEY=...
+
+# `local`: this computer's microphone and speakers (sim, a robot with a USB
+# speakerphone). `none`: no audio. Robot plugins add their own, e.g.
+# `agibot-x2`. Point it at the deployment if it differs per machine:
+# backend: ${deployment.voice_backend}
+backend: local
+
+# `chained`: transcribe each utterance, emit SPEECH_HEARD, speak each SAY.
+# `live`: one GPT-Live session listens and talks by itself, delegates what it
+# cannot answer (DELEGATION_REQUESTED) and chooses gestures (GESTURE). It
+# needs a backend that streams: `local`, `none` or a robot plugin's.
+engine: chained
+
+live:
+  model: gpt-live-1.1
+  # calandria (feminine), compas and hornero (masculine): Argentine Spanish.
+  voice: calandria
+  # Persona, plus when to backchannel, yield to interruptions and delegate.
+  instructions: ""
+  # `half` sends silence while the robot talks, for a microphone that hears
+  # the speaker; `full` lets people interrupt.
+  duplex: full
+  # Audio held before playing: headroom against network jitter, and the time
+  # a gesture has to start before its words.
+  playback_delay_s: 0.2
+  # Gestures the decision model may choose, by name, with when each fits;
+  # `none` is always a choice. Leave out `gestures` for no GESTURE events.
+  # gestures:
+  #   speaking:
+  #     instructions: Choose a gesture for what the robot is saying.
+  #     choices:
+  #       nod: agreeing or confirming
+  #       wave: greeting or saying goodbye
+  #   listening:
+  #     instructions: Choose a gesture while the person talks.
+  #     choices:
+  #       nod: the person is explaining or asking
+  #   max_late_s: 1.0
+
+# Language people speak to the robot (ISO-639-1).
+language: es
+
+stt_model: gpt-4o-mini-transcribe
+# Words the transcriber should expect: product names, the robot's name.
+stt_prompt: ""
+
+tts_model: gpt-4o-mini-tts
+tts_voice: coral
+# Accent, tone and pace.
+tts_instructions: ""
+
+# Audio devices for `local`, by name or index (`python -m sounddevice` lists
+# them); unset uses the system default.
+# input_device: null
+# output_device: null
+
+# When a sound counts as speech, and when an utterance ends.
+vad:
+  start_ratio: 3.0
+  min_rms: 0.006
+  end_silence_s: 0.8
+  min_speech_s: 0.35
+  max_utterance_s: 15.0
+
+# Seconds the microphone stays closed after the robot speaks, so it does not
+# hear its own echo.
+echo_holdoff_s: 0.3
+start_muted: false

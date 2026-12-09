@@ -1,0 +1,46 @@
+[project]
+name = "solarian-voice"
+version = "0.1.0"
+description = "Speech in and out for Solarian robots: transcribe what people say, speak what the robot says."
+authors = [
+    {name = "Raul Garreta", email = "raul@solarian.dev"}
+]
+readme = "README.md"
+license = {text = "Apache-2.0"}
+classifiers = ["License :: OSI Approved :: Apache Software License"]
+requires-python = ">=3.10"
+dependencies = [
+    "solarian>=0.10.0",
+    "numpy",
+    "openai>=1.60",
+    "sounddevice>=0.4.6",
+    "websockets>=14",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+# Build only the plugin package. This disables setuptools flat-layout
+# auto-discovery, which otherwise fails when the plugin root also contains
+# non-package directories such as `assets/`, `tests/`, or `docs/`.
+[tool.setuptools.packages.find]
+include = ["solarian_voice*"]
+
+# `solarian install` copies templates/<folder>/<name>.yaml to conf/<folder>/<name>.yaml.
+# `solarian agent sync` adds agent/AGENTS.md and agent/skills to each project's agent files.
+[tool.setuptools.package-data]
+solarian_voice = ["templates/*/*.yaml", "agent/*.md", "agent/skills/*/*"]
+
+# Entry points below are managed by `solarian create-plugin`. Each component
+# type you scaffold adds its class(es) here so Solarian can discover them.
+
+[project.entry-points."solarian.modules"]
+voice = "solarian_voice.module:VoiceModule"
+
+[project.entry-points."solarian.voice_backends"]
+local = "solarian_voice.backends:LocalAudioBackend"
+none = "solarian_voice.backends:SilentBackend"
