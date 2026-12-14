@@ -77,6 +77,9 @@ def _connect(url: str, api_key: str):
         additional_headers={"Authorization": f"Bearer {api_key}"},
         max_size=None,
         logger=socket_logger,
+        # The default 10 s outlasts close()'s join: the robot would wait on
+        # the server's reply to a socket it is abandoning anyway.
+        close_timeout=1.0,
     )
 
 

@@ -110,10 +110,13 @@ class VoiceModule(Module):
     def disconnect(self):
         if not self.is_connected:
             return
-        if self.session is not None:
-            self.backend.close()
-            self.session.close()
-            self.session = None
+        if self.cfg.engine == "live":
+            # A connect that failed partway leaves no session, and maybe no backend.
+            if self.backend is not None:
+                self.backend.close()
+            if self.session is not None:
+                self.session.close()
+                self.session = None
             super().disconnect()
             return
         self._stop_speaking.set()
