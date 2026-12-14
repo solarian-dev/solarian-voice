@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 from solarian.core.configs import ModuleConfig
@@ -65,6 +65,8 @@ class VoiceConfig(ModuleConfig):
     #: Name in the ``solarian.voice_backends`` entry points: ``local`` for this
     #: computer's microphone and speakers, ``none`` for no audio at all.
     backend: str = "local"
+    #: Settings of that backend, which validates them; see its docs.
+    backend_options: dict[str, Any] = {}
     #: ISO-639-1 code of the language people speak to the robot.
     language: str = "es"
     #: Environment variable holding the speech provider's API key.

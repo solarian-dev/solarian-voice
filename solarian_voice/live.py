@@ -165,6 +165,8 @@ class LiveSession:
         self._voiced_until_ms = 0
         self.speaking = False
         self._interrupted = False
+        #: What the session heard while the robot talked: the person, or the robot's own echo.
+        self._heard_over = ""
         #: After ``STOP_SPEAKING``, the rest of the model's turn is dropped.
         self._dropping_turn = False
 
@@ -179,7 +181,7 @@ class LiveSession:
         self._last_input_at: float | None = None
         self._input_stalls = 0
         self._health_since = time.monotonic()
-        self._health_counts = (0, 0)
+        self._health_counts = (0, 0, 0)
 
     # ------------------------------------------------------------------
     # Any thread
@@ -471,8 +473,10 @@ class LiveSession:
             # Transcripts lag their audio by most of a second: words said just
             # before the robot began arrive while it talks.
             talked_over = int(event.get("start_ms", 0)) >= self._voiced_from_ms
-            if self.speaking and self.live.duplex == "full" and text.strip() and talked_over:
-                self._interrupted = True
+            if self.speaking and text.strip() and talked_over:
+                self._heard_over += text
+                if self.live.duplex == "full":
+                    self._interrupted = True
         else:
             self._said = (self._said + text)[-SAID_CHARS:]
             self._turn_text += text
@@ -536,24 +540,34 @@ class LiveSession:
             self._voiced_from = None
             self.emit(VoiceEvent.SPEAKING_ENDED, text=self._turn_text.strip(), interrupted=self._interrupted)
             self._log_timing()
+            logger.info(
+                "Voice turn ended after %r; heard over it: %r",
+                self._turn_text.strip()[-80:],
+                self._heard_over.strip(),
+            )
             self._turn_text = ""
+            self._heard_over = ""
             self._interrupted = False
             self._answered_ms = max(self._answered_ms, self._voiced_until_ms - ANSWERED_MS)
         if now - self._health_since >= HEALTH_S:
             broken = (self.player.gaps - self._health_counts[0], self._input_stalls - self._health_counts[1])
+            heard_s = (self._in_samples - self._health_counts[2]) / self.live.audio_rate
             if any(broken):
                 logger.warning(
-                    "Voice audio broke up %d times on the speaker and %d on the microphone in the last %.0f s: "
-                    "the network or this process was too slow to keep the sound flowing",
+                    "Voice audio broke up %d times on the speaker and %d on the microphone in the last %.0f s, "
+                    "which sent %.1f s of sound: the network or this process was too slow to keep it flowing",
                     *broken,
                     now - self._health_since,
+                    heard_s,
                 )
-            self._health_since, self._health_counts = now, (self.player.gaps, self._input_stalls)
+            self._health_since = now
+            self._health_counts = (self.player.gaps, self._input_stalls, self._in_samples)
         for waiting in list(self._waiting):
             delegation_id, offset_ms, received_at = waiting
             if self._heard_until_ms >= offset_ms or now - received_at >= DELEGATION_WAIT_S:
                 self._waiting.remove(waiting)
                 heard = "".join(text for end_ms, text in self._heard if end_ms > self._answered_ms)
+                logger.info("Voice delegates: %s", heard.strip())
                 self.emit(
                     VoiceEvent.DELEGATION_REQUESTED,
                     delegation_id=delegation_id,
