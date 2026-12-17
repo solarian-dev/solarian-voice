@@ -12,8 +12,9 @@ backend: local
 
 # `chained`: transcribe each utterance, emit SPEECH_HEARD, speak each SAY.
 # `live`: one GPT-Live session listens and talks by itself, delegates what it
-# cannot answer (DELEGATION_REQUESTED) and chooses gestures (GESTURE). It
-# needs a backend that streams: `local`, `none` or a robot plugin's.
+# cannot answer (DELEGATION_REQUESTED), chooses gestures (GESTURE) and hears
+# commands (COMMAND). It needs a backend that streams: `local`, `none` or a
+# robot plugin's.
 engine: chained
 
 live:
@@ -41,6 +42,14 @@ live:
   #     choices:
   #       nod: the person is explaining or asking
   #   max_late_s: 1.0
+  # Requests the robot carries out by itself, by name, with when each applies;
+  # `none` is always a choice. Each request is one COMMAND event: handle it on
+  # the robot, where it works with no controller connected.
+  # commands:
+  #   instructions: Choose a command only when the person's latest words ask for it.
+  #   choices:
+  #     stop: the person asks the robot to stop moving
+  #   repeat_after_s: 10.0
 
 # Language people speak to the robot (ISO-639-1).
 language: es

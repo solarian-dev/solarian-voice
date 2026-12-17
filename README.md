@@ -82,6 +82,19 @@ words and for the person's; each choice is a `GESTURE` event timed to when
 its words are heard (`plays_at`). A skill on the robot plays them: going
 through the controller would make them late.
 
+`live.commands` names requests the robot carries out by itself, with when
+each applies. The decision model answers on the person's words, and each
+request is one `COMMAND` event (`command`, `heard`). Handle it on the robot,
+where it keeps working when the controller is gone:
+
+```python
+class MyRobot(Robot):
+    @event_handler(VoiceEvent.COMMAND)
+    def obey(self, event: Event) -> None:
+        if event.data["command"] == "stop":
+            self.action_queues["base"].put(ModuleAction(action_type=ActionType.HOLD_SAFE))
+```
+
 `live.playback_delay_s` is audio held before playing: it absorbs network
 jitter and gives a gesture time to start before its word. `live.duplex:
 half` sends silence while the robot talks, for a microphone that hears the

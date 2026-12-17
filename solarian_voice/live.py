@@ -3,7 +3,7 @@
 One WebSocket carries the microphone up and the robot's voice down. GPT-Live
 converses by itself; what needs real work it delegates to the client, which
 answers with ``ANSWER``. Transcript triggers choose gestures, timed here to
-when their words are heard.
+when their words are heard, and commands the robot carries out by itself.
 
 Every piece of session state lives on the session's own asyncio thread.
 The public methods hand work over to it, so they are safe from any thread.
@@ -25,7 +25,7 @@ from collections.abc import Callable
 import numpy as np
 
 from solarian_voice.backends import AudioPlayer
-from solarian_voice.config import GestureTrigger, VoiceConfig
+from solarian_voice.config import GestureTrigger, LiveCommands, VoiceConfig
 from solarian_voice.event import VoiceEvent
 
 logger = logging.getLogger(__name__)
@@ -83,23 +83,10 @@ def _connect(url: str, api_key: str):
     )
 
 
-def _trigger(event_type: str, trigger: GestureTrigger) -> dict:
-    choices = [{"value": "none", "description": "No gesture."}]
-    choices += [{"value": name, "description": when} for name, when in trigger.choices.items() if name != "none"]
-    return {
-        "type": "decisions",
-        "event_type": event_type,
-        "decisions": {
-            "questions": [
-                {
-                    "type": "choice",
-                    "name": "gesture",
-                    "instructions": trigger.instructions,
-                    "choices": choices,
-                }
-            ]
-        },
-    }
+def _question(name: str, asked: GestureTrigger | LiveCommands, nothing: str) -> dict:
+    choices = [{"value": "none", "description": nothing}]
+    choices += [{"value": value, "description": when} for value, when in asked.choices.items() if value != "none"]
+    return {"type": "choice", "name": name, "instructions": asked.instructions, "choices": choices}
 
 
 def _history_item(role: str, text: str) -> dict:
@@ -151,6 +138,8 @@ class LiveSession:
         self._heard_until_ms = 0
         #: Output transcript ``event_id`` to its ``start_ms``.
         self._piece_ms: OrderedDict[str, int] = OrderedDict()
+        #: Command name to when (monotonic) it was last emitted.
+        self._commanded_at: dict[str, float] = {}
 
         #: Output samples received this session, the session's clock, and
         #: the monotonic time the last of them will be heard.
@@ -339,10 +328,17 @@ class LiveSession:
             "delegation": delegation,
         }
         gestures = self.live.gestures
+        questions: dict[str, list[dict]] = {SPEAKING_TRIGGER: [], LISTENING_TRIGGER: []}
+        for event_type, trigger in ((SPEAKING_TRIGGER, gestures.speaking), (LISTENING_TRIGGER, gestures.listening)):
+            if trigger is not None and trigger.choices:
+                questions[event_type].append(_question("gesture", trigger, "No gesture."))
+        commands = self.live.commands
+        if commands.choices:
+            questions[LISTENING_TRIGGER].append(_question("command", commands, "Not asking for any of these."))
         triggers = [
-            _trigger(event_type, trigger)
-            for event_type, trigger in ((SPEAKING_TRIGGER, gestures.speaking), (LISTENING_TRIGGER, gestures.listening))
-            if trigger is not None and trigger.choices
+            {"type": "decisions", "event_type": event_type, "decisions": {"questions": asked}}
+            for event_type, asked in questions.items()
+            if asked
         ]
         if triggers:
             session["triggers"] = triggers
@@ -488,13 +484,12 @@ class LiveSession:
         if event.get("trigger_id") is None:
             return
         decision = (event.get("event") or {}).get("decision") or {}
-        choice = next(
-            (answer.get("choice") for answer in decision.get("answers", []) if answer.get("name") == "gesture"),
-            None,
-        )
+        answers = {answer.get("name"): answer.get("choice") for answer in decision.get("answers", [])}
+        now = time.monotonic()
+        self._on_command(answers.get("command"), now)
+        choice = answers.get("gesture")
         if not choice or choice == "none":
             return
-        now = time.monotonic()
         speaking = event.get("source_event_type") == SPEAKING_TRIGGER
         plays_at = now
         if speaking:
@@ -505,6 +500,19 @@ class LiveSession:
                 return
         during = "speaking" if speaking else "listening"
         self.emit(VoiceEvent.GESTURE, **{"gesture": choice, "while": during, "plays_at": plays_at})
+
+    def _on_command(self, command: str | None, now: float) -> None:
+        commands = self.live.commands
+        # Off the wire: the model may answer with a name it was not offered.
+        if command == "none" or command not in commands.choices:
+            return
+        last = self._commanded_at.get(command)
+        if last is not None and now - last < commands.repeat_after_s:
+            return
+        self._commanded_at[command] = now
+        heard = next((text for role, text in reversed(self._turns) if role == "user"), "").strip()
+        logger.info("Voice command %s, heard %r", command, heard)
+        self.emit(VoiceEvent.COMMAND, command=command, heard=heard)
 
     def _log_timing(self) -> None:
         """How long the person waited for the turn that just ended, and where the time went."""

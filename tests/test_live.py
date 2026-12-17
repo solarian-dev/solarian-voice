@@ -13,7 +13,7 @@ from solarian.utils.configs import ConfigError
 from solarian_voice import module as voice_module
 from solarian_voice import VoiceAction, VoiceConfig, VoiceEvent, VoiceModule
 from solarian_voice.backends import AudioBackend, AudioPlayer, QueuedPlayer
-from solarian_voice.config import GestureTrigger, LiveConfig, LiveGestures
+from solarian_voice.config import GestureTrigger, LiveCommands, LiveConfig, LiveGestures
 from solarian_voice.live import LiveSession
 
 RATE = 16_000
@@ -161,7 +161,7 @@ class Harness:
             }
         )
 
-    def decide(self, gesture, source_event_id, source="session.output_transcript.delta"):
+    def decide(self, choice, source_event_id, source="session.output_transcript.delta", question="gesture"):
         self.socket.push(
             {
                 "type": "decision.event",
@@ -171,7 +171,7 @@ class Harness:
                 "delegation_id": None,
                 "event": {
                     "type": "decision.completed",
-                    "decision": {"answers": [{"type": "choice", "name": "gesture", "choice": gesture}]},
+                    "decision": {"answers": [{"type": "choice", "name": question, "choice": choice}]},
                 },
             }
         )
@@ -217,6 +217,51 @@ def test_a_session_without_gestures_has_no_triggers(harness):
     session = h.socket.sent[0]["session"]
     assert "triggers" not in session
     assert session["delegation"] == {"type": "client", "acknowledgement_delay_ms": 800}
+
+
+APP_MODE = LiveCommands(
+    instructions="Only staff, and only for their latest words.",
+    choices={"hand_over": "Staff ask to drive the robot with the app."},
+    repeat_after_s=0.3,
+)
+
+
+def test_commands_are_asked_about_the_persons_words(harness):
+    h = harness(live_config(commands=APP_MODE))
+
+    speaking, listening = h.socket.sent[0]["session"]["triggers"]
+    assert [q["name"] for q in speaking["decisions"]["questions"]] == ["gesture"]
+    gesture, command = listening["decisions"]["questions"]
+    assert gesture["name"] == "gesture"
+    assert command["name"] == "command" and command["instructions"] == APP_MODE.instructions
+    assert [choice["value"] for choice in command["choices"]] == ["none", "hand_over"]
+
+
+def test_commands_alone_make_one_listening_trigger(harness):
+    h = harness(live_config(gestures=LiveGestures(), commands=APP_MODE))
+
+    (listening,) = h.socket.sent[0]["session"]["triggers"]
+    assert listening["event_type"] == "session.input_transcript.delta"
+    assert [q["name"] for q in listening["decisions"]["questions"]] == ["command"]
+
+
+def test_a_command_is_emitted_once_per_request(harness):
+    h = harness(live_config(commands=APP_MODE))
+    h.heard("Pasá a", 0)
+    h.heard(" modo app.", 200)
+    for piece in ("in_0", "in_200"):
+        h.decide("hand_over", piece, source="session.input_transcript.delta", question="command")
+    h.decide("none", "in_200", source="session.input_transcript.delta", question="command")
+    h.decide("self_destruct", "in_200", source="session.input_transcript.delta", question="command")
+    assert wait_until(lambda: h.of(VoiceEvent.COMMAND))
+    time.sleep(0.05)
+
+    assert h.of(VoiceEvent.COMMAND) == [{"command": "hand_over", "heard": "Pasá a modo app."}]
+    assert h.of(VoiceEvent.GESTURE) == [], "a command answer is not a gesture"
+
+    time.sleep(APP_MODE.repeat_after_s)
+    h.decide("hand_over", "in_200", source="session.input_transcript.delta", question="command")
+    assert wait_until(lambda: len(h.of(VoiceEvent.COMMAND)) == 2), "asked again later, it is a new request"
 
 
 def test_microphone_audio_is_appended_once_started(harness):

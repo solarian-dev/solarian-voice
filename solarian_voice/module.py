@@ -51,6 +51,7 @@ class VoiceModule(Module):
         VoiceEvent.SPEAKING_ENDED,
         VoiceEvent.DELEGATION_REQUESTED,
         VoiceEvent.GESTURE,
+        VoiceEvent.COMMAND,
     )
 
     #: Providers, overridable by a subclass that uses another vendor.

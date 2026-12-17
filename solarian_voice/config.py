@@ -25,6 +25,22 @@ class LiveGestures(BaseModel):
     max_late_s: float = 1.0
 
 
+class LiveCommands(BaseModel):
+    """Requests the robot carries out by itself, chosen from the person's words.
+
+    Answered on the robot, so a command works with no controller connected:
+    what sets one apart from a request delegated to the agent.
+    """
+
+    #: When to choose a command; the transcript so far is the context.
+    instructions: str = ""
+    #: Command name to when the person is asking for it. ``none`` is always a choice.
+    choices: dict[str, str] = {}
+    #: The same command chosen again within this many seconds is the same
+    #: request: it spans several transcript pieces, and each one is asked about.
+    repeat_after_s: float = 10.0
+
+
 class LiveConfig(BaseModel):
     """A GPT-Live session: one model that listens, talks and delegates."""
 
@@ -48,6 +64,7 @@ class LiveConfig(BaseModel):
     #: ("dejame fijarme"); unset keeps its default.
     acknowledgement_delay_ms: int | None = None
     gestures: LiveGestures = LiveGestures()
+    commands: LiveCommands = LiveCommands()
     #: Transcript turns given to a new session after a reconnect.
     history_turns: int = 8
     #: First and longest wait before reconnecting a dropped session.

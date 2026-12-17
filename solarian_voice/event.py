@@ -19,6 +19,10 @@ class VoiceEvent(EventType):
       (``speaking`` or ``listening``) and ``plays_at``, the ``time.monotonic()``
       at which its words are heard. Same-process readers only: another
       machine's clock differs.
+    - ``COMMAND``: the person asked for one of ``live.commands``. ``command``
+      (its name) and ``heard`` (their words this turn). Once per request,
+      however many transcript pieces it spans. Handled on the robot, it works
+      with no controller connected.
     """
 
     SPEECH_STARTED = 170
@@ -27,3 +31,4 @@ class VoiceEvent(EventType):
     SPEAKING_ENDED = 173
     DELEGATION_REQUESTED = 174
     GESTURE = 175
+    COMMAND = 176
