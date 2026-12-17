@@ -1,6 +1,6 @@
 [project]
 name = "solarian-voice"
-version = "0.2.0"
+version = "0.2.1"
 description = "Speech in and out for Solarian robots: transcribe what people say, speak what the robot says."
 authors = [
     {name = "Raul Garreta", email = "raul@solarian.dev"}
