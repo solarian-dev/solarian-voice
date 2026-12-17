@@ -17,8 +17,10 @@ import itertools
 import json
 import logging
 import os
+import re
 import threading
 import time
+import unicodedata
 from collections import OrderedDict, deque
 from collections.abc import Callable
 
@@ -94,6 +96,13 @@ def _history_item(role: str, text: str) -> dict:
     return {"type": "message", "role": role, "content": [{"type": kind, "text": text}]}
 
 
+def _fold(text: str) -> str:
+    """Lowercase words without accents, one space apart."""
+    text = unicodedata.normalize("NFKD", text.lower())
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return " ".join(re.findall(r"\w+", text))
+
+
 class LiveSession:
     #: ``connect(url, api_key)``: an async context manager yielding a
     #: WebSocket with ``send`` and async iteration. Replaced in tests.
@@ -140,6 +149,8 @@ class LiveSession:
         self._piece_ms: OrderedDict[str, int] = OrderedDict()
         #: Command name to when (monotonic) it was last emitted.
         self._commanded_at: dict[str, float] = {}
+        #: The person's turn a phrase last chose a command in.
+        self._phrase_turn: list[str] | None = None
 
         #: Output samples received this session, the session's clock, and
         #: the monotonic time the last of them will be heard.
@@ -461,6 +472,7 @@ class LiveSession:
         else:
             self._turns.append([role, text])
         if role == "user":
+            self._match_phrases(self._turns[-1])
             end_ms = int(event.get("end_ms", 0))
             self._heard.append((end_ms, text))
             if text.strip():
@@ -501,10 +513,21 @@ class LiveSession:
         during = "speaking" if speaking else "listening"
         self.emit(VoiceEvent.GESTURE, **{"gesture": choice, "while": during, "plays_at": plays_at})
 
+    def _match_phrases(self, turn: list[str]) -> None:
+        """Emit a command whose phrase the person's turn so far contains, once a turn."""
+        if turn is self._phrase_turn:
+            return
+        heard = f" {_fold(turn[1])} "
+        for command, phrases in self.live.commands.phrases.items():
+            if any(f" {_fold(phrase)} " in heard for phrase in phrases):
+                self._phrase_turn = turn
+                self._on_command(command, time.monotonic())
+                return
+
     def _on_command(self, command: str | None, now: float) -> None:
         commands = self.live.commands
         # Off the wire: the model may answer with a name it was not offered.
-        if command == "none" or command not in commands.choices:
+        if command == "none" or (command not in commands.choices and command not in commands.phrases):
             return
         last = self._commanded_at.get(command)
         if last is not None and now - last < commands.repeat_after_s:

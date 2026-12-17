@@ -84,8 +84,13 @@ through the controller would make them late.
 
 `live.commands` names requests the robot carries out by itself, with when
 each applies. The decision model answers on the person's words, and each
-request is one `COMMAND` event (`command`, `heard`). Handle it on the robot,
-where it keeps working when the controller is gone:
+request is one `COMMAND` event (`command`, `heard`). The decision model
+misses some requests, and the voice may still answer as if it obeyed: list
+`live.commands.phrases` (command name to phrases) and a phrase found in the
+person's transcribed words, as whole words with case and accents aside,
+chooses its command outright. Confirm a command by sending `SAY` from the
+handler rather than letting the voice's instructions promise it. Handle it
+on the robot, where it keeps working when the controller is gone:
 
 ```python
 class MyRobot(Robot):

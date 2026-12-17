@@ -36,6 +36,10 @@ class LiveCommands(BaseModel):
     instructions: str = ""
     #: Command name to when the person is asking for it. ``none`` is always a choice.
     choices: dict[str, str] = {}
+    #: Command name to phrases that choose it outright when the person's
+    #: transcribed words contain one, whole words, case and accents aside.
+    #: The decision model misses some requests the voice still answers.
+    phrases: dict[str, list[str]] = {}
     #: The same command chosen again within this many seconds is the same
     #: request: it spans several transcript pieces, and each one is asked about.
     repeat_after_s: float = 10.0

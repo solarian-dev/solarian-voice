@@ -264,6 +264,24 @@ def test_a_command_is_emitted_once_per_request(harness):
     assert wait_until(lambda: len(h.of(VoiceEvent.COMMAND)) == 2), "asked again later, it is a new request"
 
 
+def test_a_phrase_heard_chooses_its_command_once_a_turn_without_the_decision_model(harness):
+    commands = APP_MODE.model_copy(update={"phrases": {"hand_over": ["modo app", "app mode"]}})
+    h = harness(live_config(commands=commands))
+    h.heard("Ponete en MODO", 0)
+    h.heard(" Ápp, dale.", 200)
+    assert wait_until(lambda: h.of(VoiceEvent.COMMAND))
+    h.heard(" Modo app te dije.", 400)
+    h.decide("hand_over", "in_400", source="session.input_transcript.delta", question="command")
+    time.sleep(0.05)
+
+    assert h.of(VoiceEvent.COMMAND) == [{"command": "hand_over", "heard": "Ponete en MODO Ápp, dale."}]
+
+    h.said("out_0", "Dale.", 600)
+    h.heard("La aplicación modo apple", 800)
+    time.sleep(0.05)
+    assert len(h.of(VoiceEvent.COMMAND)) == 1, "whole words only"
+
+
 def test_microphone_audio_is_appended_once_started(harness):
     h = harness()
 
