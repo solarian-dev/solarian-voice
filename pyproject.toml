@@ -1,6 +1,6 @@
 [project]
 name = "solarian-voice"
-version = "0.1.0"
+version = "0.2.0"
 description = "Speech in and out for Solarian robots: transcribe what people say, speak what the robot says."
 authors = [
     {name = "Raul Garreta", email = "raul@solarian.dev"}
@@ -10,7 +10,7 @@ license = {text = "Apache-2.0"}
 classifiers = ["License :: OSI Approved :: Apache Software License"]
 requires-python = ">=3.10"
 dependencies = [
-    "solarian>=0.10.0",
+    "solarian>=0.11.0",
     "numpy",
     "openai>=1.60",
     "sounddevice>=0.4.6",

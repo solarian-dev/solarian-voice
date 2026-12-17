@@ -11,7 +11,7 @@ from solarian_voice.event import VoiceEvent
 from solarian_voice.module import VoiceModule
 from solarian_voice.speech import SpeechToText, TextToSpeech
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "AudioBackend",
