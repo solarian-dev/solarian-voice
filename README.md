@@ -103,7 +103,12 @@ misses some requests, and the voice may still answer as if it obeyed: list
 `live.commands.phrases` (command name to phrases) and a phrase found in the
 person's transcribed words, as whole words with case and accents aside,
 chooses its command outright. Confirm a command by sending `SAY` from the
-handler rather than letting the voice's instructions promise it. Handle it
+handler rather than letting the voice's instructions promise it. List in
+`live.commands.urgent` the commands that must never wait, such as `stop`:
+their phrases are looked for first, saying one again is a new request at once
+(others wait `repeat_after_s`), and words said before one no longer choose
+another command. It is a convenience, not an emergency stop: it needs the
+network and a transcript, so it can come late or not at all. Handle a command
 on the robot, where it keeps working when the controller is gone:
 
 ```python

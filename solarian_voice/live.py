@@ -151,6 +151,19 @@ class LiveSession:
         self._commanded_at: dict[str, float] = {}
         #: The person's turn a phrase last chose a command in.
         self._phrase_turn: list[str] | None = None
+        #: The person's turn the three below are about.
+        self._urgent_turn: list[str] | None = None
+        #: Urgent command to how many of its phrases that turn holds.
+        self._urgent_said: dict[str, int] = {}
+        #: Characters of that turn an urgent command has overtaken.
+        self._overtaken_chars = 0
+        #: The urgent command the decision model's last answer repeats, if any.
+        self._urgent_answer: str | None = None
+        #: The person's transcript pieces, and those an urgent command overtook:
+        #: the model's answers arrive late, and one about words said before
+        #: "stop" must not undo it.
+        self._user_pieces: deque[str] = deque(maxlen=TIMED_PIECES)
+        self._overtaken_pieces: frozenset[str] = frozenset()
 
         #: Output samples received this session, the session's clock, and
         #: the monotonic time the last of them will be heard.
@@ -472,6 +485,7 @@ class LiveSession:
         else:
             self._turns.append([role, text])
         if role == "user":
+            self._user_pieces.append(event.get("event_id"))
             self._match_phrases(self._turns[-1])
             end_ms = int(event.get("end_ms", 0))
             self._heard.append((end_ms, text))
@@ -498,7 +512,7 @@ class LiveSession:
         decision = (event.get("event") or {}).get("decision") or {}
         answers = {answer.get("name"): answer.get("choice") for answer in decision.get("answers", [])}
         now = time.monotonic()
-        self._on_command(answers.get("command"), now)
+        self._on_command_answer(answers.get("command"), event.get("source_event_id"), now)
         choice = answers.get("gesture")
         if not choice or choice == "none":
             return
@@ -514,15 +528,53 @@ class LiveSession:
         self.emit(VoiceEvent.GESTURE, **{"gesture": choice, "while": during, "plays_at": plays_at})
 
     def _match_phrases(self, turn: list[str]) -> None:
-        """Emit a command whose phrase the person's turn so far contains, once a turn."""
+        """Emit a command whose phrase the person's turn so far contains.
+
+        An urgent one for each time it is said, any other once a turn.
+        """
+        commands = self.live.commands
+        if turn is not self._urgent_turn:
+            self._urgent_turn = turn
+            self._urgent_said = {}
+            self._overtaken_chars = 0
+            self._urgent_answer = None
+        heard = f" {_fold(turn[1])} "
+        for command in commands.urgent:
+            said = sum(heard.count(f" {_fold(phrase)} ") for phrase in commands.phrases.get(command, []))
+            again = said > self._urgent_said.get(command, 0)
+            # Kept even when it drops: a word cut across pieces ("frena", "da") matches only for a while.
+            self._urgent_said[command] = said
+            if again:
+                self._on_urgent(command, time.monotonic())
+                return
         if turn is self._phrase_turn:
             return
-        heard = f" {_fold(turn[1])} "
-        for command, phrases in self.live.commands.phrases.items():
-            if any(f" {_fold(phrase)} " in heard for phrase in phrases):
+        heard = f" {_fold(turn[1][self._overtaken_chars :])} "
+        for command, phrases in commands.phrases.items():
+            if command not in commands.urgent and any(f" {_fold(phrase)} " in heard for phrase in phrases):
                 self._phrase_turn = turn
                 self._on_command(command, time.monotonic())
                 return
+
+    def _on_command_answer(self, command: str | None, piece: str | None, now: float) -> None:
+        """The decision model's answer about one transcript piece."""
+        if command in self.live.commands.urgent:
+            # Every piece of one request is answered; another answer in between makes it a new one.
+            if command != self._urgent_answer:
+                self._on_urgent(command, now)
+            return
+        if piece in self._overtaken_pieces:
+            return
+        self._urgent_answer = None
+        self._on_command(command, now)
+
+    def _on_urgent(self, command: str, now: float) -> None:
+        self._urgent_answer = command
+        self._overtaken_pieces = frozenset(self._user_pieces)
+        if self._urgent_turn is not None:
+            self._overtaken_chars = len(self._urgent_turn[1])
+        self._commanded_at.pop(command, None)
+        self._on_command(command, now)
 
     def _on_command(self, command: str | None, now: float) -> None:
         commands = self.live.commands

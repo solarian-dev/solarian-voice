@@ -282,6 +282,75 @@ def test_a_phrase_heard_chooses_its_command_once_a_turn_without_the_decision_mod
     assert len(h.of(VoiceEvent.COMMAND)) == 1, "whole words only"
 
 
+STOP = LiveCommands(
+    instructions="Only their latest words.",
+    choices={"stop": "They want it still.", "autonomous": "Staff want it moving again."},
+    phrases={"autonomous": ["modo autónomo"], "stop": ["detenete", "frená"]},
+    repeat_after_s=60.0,
+    urgent=["stop"],
+)
+
+
+def commanded(h):
+    return [data["command"] for data in h.of(VoiceEvent.COMMAND)]
+
+
+def test_an_urgent_command_fires_each_time_it_is_said_in_one_turn(harness):
+    h = harness(live_config(commands=STOP))
+    h.heard("Detenete.", 0)
+    h.heard(" Dale, por favor", 200)
+    h.heard(", detenete!", 400)
+    assert wait_until(lambda: len(commanded(h)) == 2)
+    h.heard(" Gracias", 600)
+    time.sleep(0.05)
+
+    assert commanded(h) == ["stop", "stop"], "repeat_after_s does not hold it back, nor do later pieces repeat it"
+
+
+def test_an_urgent_command_is_looked_for_after_another_command_in_the_turn(harness):
+    h = harness(live_config(commands=STOP))
+    h.heard("Modo autónomo.", 0)
+    h.heard(" No, frená!", 200)
+    assert wait_until(lambda: len(commanded(h)) == 2)
+    assert commanded(h) == ["autonomous", "stop"]
+
+
+def test_words_said_before_an_urgent_command_do_not_undo_it(harness):
+    h = harness(live_config(commands=STOP))
+    h.heard("Modo autónomo no, detenete", 0)
+    h.heard(" ya", 200)
+    h.decide("autonomous", "in_0", source="session.input_transcript.delta", question="command")
+    time.sleep(0.05)
+    assert commanded(h) == ["stop"]
+
+    h.heard(". Ahora sí, modo autónomo", 400)
+    assert wait_until(lambda: len(commanded(h)) == 2)
+    assert commanded(h) == ["stop", "autonomous"], "said after it, it counts"
+
+
+def test_the_decision_models_urgent_answers_are_one_request_until_it_answers_otherwise(harness):
+    h = harness(live_config(commands=STOP))
+    for start, words in enumerate(("Pará", " un poco", " gracias", " pará")):
+        h.heard(words, start * 200)
+    ask = dict(source="session.input_transcript.delta", question="command")
+    h.decide("stop", "in_0", **ask)
+    h.decide("stop", "in_200", **ask)
+    assert wait_until(lambda: commanded(h))
+    h.heard(" bueno", 800)
+    h.decide("none", "in_800", **ask)
+    h.decide("stop", "in_800", **ask)
+    assert wait_until(lambda: len(commanded(h)) == 2)
+    assert commanded(h) == ["stop", "stop"]
+
+
+def test_the_decision_model_agreeing_with_a_phrase_is_not_a_second_request(harness):
+    h = harness(live_config(commands=STOP))
+    h.heard("Detenete", 0)
+    h.decide("stop", "in_0", source="session.input_transcript.delta", question="command")
+    time.sleep(0.1)
+    assert commanded(h) == ["stop"]
+
+
 def test_microphone_audio_is_appended_once_started(harness):
     h = harness()
 

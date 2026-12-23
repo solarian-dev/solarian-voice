@@ -49,7 +49,11 @@ live:
   #   instructions: Choose a command only when the person's latest words ask for it.
   #   choices:
   #     stop: the person asks the robot to stop moving
+  #   phrases:
+  #     stop: ["detenete", "stop moving"]
   #   repeat_after_s: 10.0
+  #   # Looked for first, and never held back by repeat_after_s.
+  #   urgent: [stop]
 
 # Language people speak to the robot (ISO-639-1).
 language: es

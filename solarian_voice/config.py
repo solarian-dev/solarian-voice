@@ -43,6 +43,11 @@ class LiveCommands(BaseModel):
     #: The same command chosen again within this many seconds is the same
     #: request: it spans several transcript pieces, and each one is asked about.
     repeat_after_s: float = 10.0
+    #: Commands that must never wait, such as ``stop``: their phrases are
+    #: looked for before any other, and each time the person says one again it
+    #: is a new request, whatever ``repeat_after_s`` and however long the turn.
+    #: What was said before one no longer chooses another command.
+    urgent: list[str] = []
 
 
 class LiveConfig(BaseModel):
