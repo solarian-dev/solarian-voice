@@ -82,6 +82,20 @@ words and for the person's; each choice is a `GESTURE` event timed to when
 its words are heard (`plays_at`). A skill on the robot plays them: going
 through the controller would make them late.
 
+`BodyLanguageSkill` is that skill. It plays the keyframes of solarian-move's
+`GestureSkill`, from `conf/skills/gesture.yaml` (seeded by the robot's
+plugin), on whichever modules no other skill holds, and
+`conf/skills/body_language.yaml` says which modules each gesture plays on
+and how early it starts. Start it from the controller:
+
+```python
+from solarian_voice import BodyLanguageSkill
+
+def on_start(self):
+    # `odometry` is optional: it keeps the arms still while the base walks.
+    self.start_skill(BodyLanguageSkill(params={"voice": "voice", "odometry": "base"}))
+```
+
 `live.commands` names requests the robot carries out by itself, with when
 each applies. The decision model answers on the person's words, and each
 request is one `COMMAND` event (`command`, `heard`). The decision model

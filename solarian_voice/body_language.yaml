@@ -1,0 +1,50 @@
+# Bundled defaults for BodyLanguageSkill; a project overrides any key in
+# conf/skills/body_language.yaml. The keyframes are GestureSkill's, from
+# conf/skills/gesture.yaml.
+
+frequency: 50
+
+# Which modules each gesture the voice chooses plays on, and how long before
+# its words it starts: the time from sending a keyframe to the pose being
+# seen. A gesture not listed here is not played. GPT-Live's choices arrive
+# about 0.5 s after their words start (up to 1.1 s) behind the voice's
+# default 0.2 s playback delay, so the lead only applies with a longer delay.
+#
+# `variants` (optional) names gestures in gesture.yaml to play instead, one
+# at random and not the same twice in a row; each moves only the modules
+# here that its keyframes name, or only those it lists:
+#   explain:
+#     modules: [right_arm, left_arm]
+#     variants: [{gesture: explain, modules: [right_arm]}, explain_both]
+gestures:
+    nod: {modules: [head], lead_s: 0.15}
+    shake_head: {modules: [head], lead_s: 0.15}
+    explain: {modules: [right_arm], lead_s: 0.3}
+    wave: {modules: [right_arm], lead_s: 0.4}
+
+# Seconds a module rests after a gesture before it plays another. The voice
+# suggests one on nearly every word. A mapping gives each module its own,
+# e.g. {head: 0.6, right_arm: 2.0, left_arm: 2.0}; a module it leaves out
+# does not rest.
+gap_s: 2.0
+
+# Small gestures the modules listed here play while the robot talks and
+# nothing else moves them, one every interval_s (seconds, a random value
+# between the two; a mapping gives each module its own, e.g.
+# {head: [0.3, 1.2], right_arm: [2.0, 4.0]}). A gesture the voice chooses
+# takes the module at once. Empty modules: off.
+while_speaking:
+    modules: []
+    gestures: []
+    interval_s: [0.5, 2.0]
+# A gesture that could not start within this many seconds of its words is
+# dropped rather than played late.
+max_late_s: 1.0
+
+# Modules kept still while the base walks.
+still_while_walking: [right_arm, left_arm]
+# Base speeds (m/s, rad/s) that count as walking, and how long after the last
+# one the base still counts as walking.
+walking_speed: 0.05
+walking_turn_speed: 0.15
+walking_hold_s: 1.0

@@ -1,7 +1,7 @@
 [project]
 name = "solarian-voice"
-version = "0.2.1"
-description = "Speech in and out for Solarian robots: transcribe what people say, speak what the robot says."
+version = "0.3.0"
+description = "Speech in and out for Solarian robots: transcribe what people say, speak what the robot says, and gesture in time with the words."
 authors = [
     {name = "Raul Garreta", email = "raul@solarian.dev"}
 ]
@@ -11,6 +11,7 @@ classifiers = ["License :: OSI Approved :: Apache Software License"]
 requires-python = ">=3.10"
 dependencies = [
     "solarian>=0.11.0",
+    "solarian-move>=0.2.0",
     "numpy",
     "openai>=1.60",
     "sounddevice>=0.4.6",
@@ -33,13 +34,16 @@ include = ["solarian_voice*"]
 # `solarian install` copies templates/<folder>/<name>.yaml to conf/<folder>/<name>.yaml.
 # `solarian agent sync` adds agent/AGENTS.md and agent/skills to each project's agent files.
 [tool.setuptools.package-data]
-solarian_voice = ["templates/*/*.yaml", "agent/*.md", "agent/skills/*/*"]
+solarian_voice = ["templates/*/*.yaml", "body_language.yaml", "agent/*.md", "agent/skills/*/*"]
 
 # Entry points below are managed by `solarian create-plugin`. Each component
 # type you scaffold adds its class(es) here so Solarian can discover them.
 
 [project.entry-points."solarian.modules"]
 voice = "solarian_voice.module:VoiceModule"
+
+[project.entry-points."solarian.skills"]
+body_language = "solarian_voice.body_language:BodyLanguageSkill"
 
 [project.entry-points."solarian.voice_backends"]
 local = "solarian_voice.backends:LocalAudioBackend"
