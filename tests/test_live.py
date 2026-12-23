@@ -2,8 +2,10 @@ import asyncio
 import base64
 import json
 import logging
+import sys
 import threading
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -12,7 +14,7 @@ from solarian.utils.configs import ConfigError
 
 from solarian_voice import module as voice_module
 from solarian_voice import VoiceAction, VoiceConfig, VoiceEvent, VoiceModule
-from solarian_voice.backends import AudioBackend, AudioPlayer, QueuedPlayer
+from solarian_voice.backends import AudioBackend, AudioPlayer, LocalAudioBackend, QueuedPlayer
 from solarian_voice.config import GestureTrigger, LiveCommands, LiveConfig, LiveGestures
 from solarian_voice.live import LiveSession
 
@@ -714,3 +716,18 @@ def test_the_live_engine_needs_a_streaming_backend(monkeypatch):
 
     with pytest.raises(ConfigError, match="cannot stream"):
         module.connect()
+
+
+@pytest.mark.parametrize("rate", [16_000, 24_000])
+def test_local_player_asks_for_20_ms_at_a_time(monkeypatch, rate):
+    """Left to the device, blocks can be under 1 ms, which Python cannot keep up with."""
+    opened = {}
+
+    def output_stream(**kwargs):
+        opened.update(kwargs)
+        return SimpleNamespace(latency=0.07, start=lambda: None, stop=lambda: None, close=lambda: None)
+
+    monkeypatch.setitem(sys.modules, "sounddevice", SimpleNamespace(OutputStream=output_stream))
+    player = LocalAudioBackend(VoiceConfig()).open_player(rate, 0.2)
+    assert opened["blocksize"] == rate // 50
+    player.close()
