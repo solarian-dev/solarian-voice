@@ -251,6 +251,10 @@ class _LocalPlayer(QueuedPlayer):
         super().__init__(rate, delay_s)
         self._stream = sd.OutputStream(
             samplerate=rate,
+            # 20 ms. Left to the device, a MacBook asks for 15 samples at a
+            # time, a thousand callbacks a second at 16 kHz: Python misses
+            # some, and the sound bubbles with no underflow reported.
+            blocksize=rate // 50,
             channels=1,
             dtype="int16",
             device=device,
