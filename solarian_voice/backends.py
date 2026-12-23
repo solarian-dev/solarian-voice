@@ -60,9 +60,14 @@ class AudioPlayer(ABC):
 
     def _recentre(self, ahead_s: float, duration_s: float) -> float:
         """Silence to add before a silent chunk of ``duration_s`` when
-        ``ahead_s`` is still to play, or ``-duration_s`` to drop the chunk."""
+        ``ahead_s`` is still to play, or ``-duration_s`` to drop the chunk.
+
+        At most ``duration_s`` is added, so a pause inside speech at most
+        doubles and the queue refills over several pauses. Refilled in one
+        go, a pause on an A3 grew by 290 ms mid-sentence (2026-12-22).
+        """
         if ahead_s < self.delay_s:
-            return self.delay_s - ahead_s
+            return min(self.delay_s - ahead_s, duration_s)
         if ahead_s > self.delay_s + duration_s:
             return -duration_s
         return 0.0

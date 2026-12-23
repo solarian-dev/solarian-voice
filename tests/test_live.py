@@ -481,7 +481,9 @@ def test_the_queued_player_recentres_on_its_delay_in_silence():
     player.write(bytes(100 * 2))
     player.pull(out)
 
-    assert player.write(bytes(20 * 2), silent=True) == pytest.approx(0.05), "50 ms left, 50 ms added"
+    assert player.write(bytes(20 * 2), silent=True) == pytest.approx(0.02), "50 ms short: the pause doubles, no more"
+    assert player.buffered_s == pytest.approx(0.09)
+    assert player.write(bytes(20 * 2), silent=True) == pytest.approx(0.01), "the rest of the shortfall"
     assert player.buffered_s == pytest.approx(0.12)
     assert player.write(bytes(20 * 2), silent=True) == 0.0, "close enough to the delay"
     assert player.write(bytes(20 * 2)) == 0.0, "speech is never stretched"
